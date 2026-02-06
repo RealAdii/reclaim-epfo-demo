@@ -1,0 +1,864 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FinFactor — Import EPFO Passbook Data</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script type="module">
+    import { ReclaimProofRequest } from 'https://esm.sh/@reclaimprotocol/js-sdk';
+    window.ReclaimProofRequest = ReclaimProofRequest;
+  </script>
+  <style>
+    *, *::before, *::after {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    :root {
+      --primary: #6D42FF;
+      --primary-dark: #5A35D9;
+      --primary-darker: #412899;
+      --primary-light: #9272FF;
+      --primary-lighter: #E2D9FF;
+      --primary-bg: #F0ECFF;
+      --bg-extra-light: #FCFCFC;
+      --bg-light: #FBFBFB;
+      --text-dark: #212121;
+      --text-secondary: #727272;
+      --text-muted: #9A9A9A;
+      --white: #FFFFFF;
+      --border: #E8E8E8;
+      --radius-sm: 12px;
+      --radius-md: 16px;
+      --radius-lg: 28px;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg-extra-light);
+      color: var(--text-dark);
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    /* ── Header ── */
+    .header {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 100;
+      background: rgba(252, 252, 252, 0.85);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .header-inner {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 16px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+    }
+
+    .logo svg {
+      width: 32px;
+      height: 32px;
+    }
+
+    .logo-text {
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--text-dark);
+      letter-spacing: -0.3px;
+    }
+
+    .logo-text span {
+      color: var(--primary);
+    }
+
+    .book-call-btn {
+      display: inline-flex;
+      align-items: center;
+      padding: 8px 20px;
+      font-size: 14px;
+      font-weight: 600;
+      font-family: inherit;
+      color: var(--white);
+      background: var(--primary);
+      border: none;
+      border-radius: var(--radius-lg);
+      text-decoration: none;
+      transition: background 0.2s, transform 0.15s;
+    }
+
+    .book-call-btn:hover {
+      background: var(--primary-dark);
+      transform: translateY(-1px);
+    }
+
+    /* ── Main Content ── */
+    .main-content {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 120px 24px 80px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .main-content::before {
+      content: '';
+      position: absolute;
+      top: -40%;
+      right: -20%;
+      width: 700px;
+      height: 700px;
+      background: radial-gradient(circle, rgba(109, 66, 255, 0.08) 0%, transparent 70%);
+      border-radius: 50%;
+      pointer-events: none;
+    }
+
+    .main-content::after {
+      content: '';
+      position: absolute;
+      bottom: -30%;
+      left: -15%;
+      width: 500px;
+      height: 500px;
+      background: radial-gradient(circle, rgba(109, 66, 255, 0.05) 0%, transparent 70%);
+      border-radius: 50%;
+      pointer-events: none;
+    }
+
+    .content-wrap {
+      max-width: 680px;
+      text-align: center;
+      position: relative;
+      z-index: 1;
+    }
+
+    .hero-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 18px;
+      background: var(--primary-bg);
+      border: 1px solid var(--primary-lighter);
+      border-radius: var(--radius-lg);
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--primary);
+      margin-bottom: 32px;
+      letter-spacing: 0.02em;
+    }
+
+    .hero-tag svg {
+      width: 16px;
+      height: 16px;
+    }
+
+    .hero-title {
+      font-size: clamp(36px, 5vw, 56px);
+      font-weight: 700;
+      line-height: 1.1;
+      letter-spacing: -1.5px;
+      margin-bottom: 20px;
+      background: linear-gradient(135deg, var(--text-dark) 0%, var(--primary-darker) 50%, var(--primary) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .hero-subtitle {
+      font-size: 18px;
+      color: var(--text-secondary);
+      max-width: 520px;
+      margin: 0 auto 48px;
+      line-height: 1.7;
+    }
+
+    /* ── Connect Card ── */
+    .connect-card {
+      background: var(--white);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 40px;
+      max-width: 520px;
+      margin: 0 auto;
+      box-shadow:
+        0 1px 3px rgba(0, 0, 0, 0.04),
+        0 8px 32px rgba(109, 66, 255, 0.06);
+      transition: box-shadow 0.3s ease;
+    }
+
+    .connect-card:hover {
+      box-shadow:
+        0 1px 3px rgba(0, 0, 0, 0.04),
+        0 12px 48px rgba(109, 66, 255, 0.1);
+    }
+
+    .card-icon {
+      width: 56px;
+      height: 56px;
+      background: var(--primary-bg);
+      border-radius: var(--radius-sm);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0 auto 24px;
+    }
+
+    .card-icon svg {
+      width: 28px;
+      height: 28px;
+      color: var(--primary);
+    }
+
+    .card-title {
+      font-size: 20px;
+      font-weight: 600;
+      color: var(--text-dark);
+      margin-bottom: 8px;
+    }
+
+    .card-description {
+      font-size: 14px;
+      color: var(--text-secondary);
+      margin-bottom: 32px;
+      line-height: 1.6;
+    }
+
+    .connect-btn {
+      width: 100%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 16px 32px;
+      font-size: 16px;
+      font-weight: 600;
+      font-family: inherit;
+      color: var(--white);
+      background: var(--primary);
+      border: none;
+      border-radius: var(--radius-lg);
+      cursor: pointer;
+      transition: background 0.2s, transform 0.15s, box-shadow 0.2s;
+      box-shadow: 0 4px 16px rgba(109, 66, 255, 0.3);
+      letter-spacing: 0.01em;
+    }
+
+    .connect-btn:hover {
+      background: var(--primary-dark);
+      transform: translateY(-2px);
+      box-shadow: 0 6px 24px rgba(109, 66, 255, 0.4);
+    }
+
+    .connect-btn:active {
+      transform: translateY(0);
+      box-shadow: 0 2px 8px rgba(109, 66, 255, 0.3);
+    }
+
+    .connect-btn:disabled {
+      opacity: 0.7;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .connect-btn svg {
+      width: 20px;
+      height: 20px;
+    }
+
+    .connect-btn .spinner {
+      width: 20px;
+      height: 20px;
+      border: 2.5px solid rgba(255, 255, 255, 0.3);
+      border-top-color: var(--white);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    /* ── Trust bar ── */
+    .trust-bar {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      margin-top: 20px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .trust-bar svg {
+      width: 14px;
+      height: 14px;
+      color: var(--primary-light);
+    }
+
+    /* ── Status Messages ── */
+    .status-msg {
+      text-align: center;
+      padding: 12px 16px;
+      margin-top: 16px;
+      border-radius: var(--radius-sm);
+      font-size: 13px;
+      font-weight: 500;
+      display: none;
+    }
+
+    .status-msg.loading {
+      display: block;
+      background: var(--primary-bg);
+      color: var(--primary);
+    }
+
+    .status-msg.success {
+      display: block;
+      background: #ECFDF5;
+      color: #065F46;
+    }
+
+    .status-msg.error {
+      display: block;
+      background: #FEF2F2;
+      color: #991B1B;
+    }
+
+    /* ── Proof Result ── */
+    .proof-result {
+      margin-top: 24px;
+      padding: 24px;
+      background: var(--bg-light);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      display: none;
+      text-align: left;
+    }
+
+    .proof-result.visible {
+      display: block;
+      animation: fadeIn 0.3s ease;
+    }
+
+    .proof-result-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 20px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .proof-result-header svg {
+      width: 22px;
+      height: 22px;
+      color: #059669;
+      flex-shrink: 0;
+    }
+
+    .proof-result-header span {
+      font-size: 15px;
+      font-weight: 600;
+      color: #065F46;
+    }
+
+    .proof-fields {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .proof-field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .proof-field-label {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+    }
+
+    .proof-field-value {
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--text-dark);
+      padding: 10px 14px;
+      background: var(--white);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      word-break: break-all;
+    }
+
+    .proof-raw-toggle {
+      margin-top: 16px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+    }
+
+    .proof-raw-btn {
+      font-size: 12px;
+      font-weight: 500;
+      font-family: inherit;
+      color: var(--primary);
+      background: none;
+      border: none;
+      cursor: pointer;
+      padding: 0;
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+
+    .proof-raw-data {
+      display: none;
+      margin-top: 12px;
+      font-size: 11px;
+      font-family: 'SF Mono', 'Fira Code', 'Consolas', monospace;
+      color: var(--text-secondary);
+      background: var(--white);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 16px;
+      max-height: 240px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+
+    .proof-raw-data.visible {
+      display: block;
+    }
+
+    /* ── Full-page Iframe ── */
+    .iframe-fullpage {
+      display: none;
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 9999;
+      background: var(--white);
+      flex-direction: column;
+    }
+
+    .iframe-fullpage.open {
+      display: flex;
+    }
+
+    .iframe-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 20px;
+      background: var(--bg-light);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+
+    .iframe-topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .iframe-topbar-logo {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .iframe-topbar-logo svg {
+      width: 24px;
+      height: 24px;
+    }
+
+    .iframe-topbar-logo span {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text-dark);
+    }
+
+    .iframe-topbar-logo span em {
+      font-style: normal;
+      color: var(--primary);
+    }
+
+    .iframe-topbar-divider {
+      width: 1px;
+      height: 20px;
+      background: var(--border);
+    }
+
+    .iframe-topbar-label {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-secondary);
+    }
+
+    .iframe-close-btn {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 16px;
+      font-size: 13px;
+      font-weight: 500;
+      font-family: inherit;
+      color: var(--text-secondary);
+      background: var(--white);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .iframe-close-btn:hover {
+      border-color: var(--primary-lighter);
+      color: var(--primary);
+      background: var(--primary-bg);
+    }
+
+    .iframe-close-btn svg {
+      width: 16px;
+      height: 16px;
+    }
+
+    .iframe-fullpage iframe {
+      flex: 1;
+      width: 100%;
+      border: none;
+      background: var(--white);
+    }
+
+    /* ── Footer ── */
+    .footer {
+      text-align: center;
+      padding: 40px 24px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .footer a {
+      color: var(--primary);
+      text-decoration: none;
+    }
+
+    /* ── Animations ── */
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    /* ── Responsive ── */
+    @media (max-width: 640px) {
+      .main-content {
+        padding: 100px 16px 60px;
+      }
+
+      .connect-card {
+        padding: 28px 20px;
+      }
+
+      .hero-title {
+        letter-spacing: -0.8px;
+      }
+
+      .iframe-topbar-label {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Header -->
+  <header class="header" id="mainHeader">
+    <div class="header-inner">
+      <a href="https://finfactor.ai" class="logo">
+        <svg viewBox="0 0 29 30" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M8.07 6.35H23.07V2.89C23.07 1.61 22.04 0.58 20.76 0.58H2.31C1.03 0.58 0 1.61 0 2.89V21.34C0 22.62 1.03 23.65 2.31 23.65H5.77V8.66C5.77 7.38 6.8 6.35 8.07 6.35Z" fill="#6D42FF"/>
+          <path d="M26.53 6.35H23.07V21.34C23.07 22.62 22.04 23.65 20.76 23.65H5.77V27.11C5.77 28.39 6.8 29.42 8.07 29.42H26.53C27.8 29.42 28.84 28.39 28.84 27.11V8.66C28.84 7.38 27.8 6.35 26.53 6.35Z" fill="#6D42FF"/>
+          <path d="M13.65 10.67L10.09 14.24C9.66 14.66 9.66 15.34 10.09 15.76L13.65 19.33C14.08 19.76 14.76 19.76 15.18 19.33L18.75 15.76C19.17 15.34 19.17 14.66 18.75 14.24L15.18 10.67C14.76 10.24 14.08 10.24 13.65 10.67Z" fill="#6D42FF"/>
+        </svg>
+        <span class="logo-text">Fin<span>Factor</span></span>
+      </a>
+      <a href="https://cal.com/adithyadinesh/30min" target="_blank" class="book-call-btn">Book a Call</a>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <section class="main-content" id="mainContent">
+    <div class="content-wrap">
+      <div class="hero-tag">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        Verified Data Import
+      </div>
+
+      <h1 class="hero-title">Import your EPFO Passbook Data</h1>
+
+      <div class="connect-card">
+        <button class="connect-btn" id="connectBtn" onclick="startVerification()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>
+          Connect
+        </button>
+
+        <div class="status-msg" id="statusMsg"></div>
+
+        <div class="proof-result" id="proofResult">
+          <div class="proof-result-header">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+            <span>Verification Successful</span>
+          </div>
+          <div class="proof-fields" id="proofFields"></div>
+          <div class="proof-raw-toggle">
+            <button class="proof-raw-btn" onclick="toggleRaw()">Show raw proof data</button>
+            <pre class="proof-raw-data" id="proofRawData"></pre>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Full-page Iframe -->
+  <div class="iframe-fullpage" id="iframeFullpage">
+    <div class="iframe-topbar">
+      <div class="iframe-topbar-left">
+        <div class="iframe-topbar-logo">
+          <svg viewBox="0 0 29 30" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M8.07 6.35H23.07V2.89C23.07 1.61 22.04 0.58 20.76 0.58H2.31C1.03 0.58 0 1.61 0 2.89V21.34C0 22.62 1.03 23.65 2.31 23.65H5.77V8.66C5.77 7.38 6.8 6.35 8.07 6.35Z" fill="#6D42FF"/>
+            <path d="M26.53 6.35H23.07V21.34C23.07 22.62 22.04 23.65 20.76 23.65H5.77V27.11C5.77 28.39 6.8 29.42 8.07 29.42H26.53C27.8 29.42 28.84 28.39 28.84 27.11V8.66C28.84 7.38 27.8 6.35 26.53 6.35Z" fill="#6D42FF"/>
+            <path d="M13.65 10.67L10.09 14.24C9.66 14.66 9.66 15.34 10.09 15.76L13.65 19.33C14.08 19.76 14.76 19.76 15.18 19.33L18.75 15.76C19.17 15.34 19.17 14.66 18.75 14.24L15.18 10.67C14.76 10.24 14.08 10.24 13.65 10.67Z" fill="#6D42FF"/>
+          </svg>
+          <span>Fin<em>Factor</em></span>
+        </div>
+        <div class="iframe-topbar-divider"></div>
+        <span class="iframe-topbar-label">EPFO Verification</span>
+      </div>
+      <button class="iframe-close-btn" onclick="closeVerification()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        Close
+      </button>
+    </div>
+    <iframe id="reclaimIframe" title="Reclaim Verification" allow="clipboard-read; clipboard-write"></iframe>
+  </div>
+
+  <!-- Footer -->
+  <footer class="footer">
+    Powered by <a href="https://finfactor.ai" target="_blank">FinFactor</a> &middot; Data verified with <a href="https://reclaimprotocol.org" target="_blank">Reclaim Protocol</a>
+  </footer>
+
+  <script>
+    const APP_ID = '0x1f9131D7bBD3325764C0f12BBdA6Ef8464dba812';
+    const APP_SECRET = '0x28121240e72cf9cfbbafac14fd394f94513412989348010b44593eabbec68d0b';
+    const PROVIDER_ID = '7b080896-5d4a-49c4-8146-70bcad699ec3';
+
+    const connectBtn = document.getElementById('connectBtn');
+    const statusMsg = document.getElementById('statusMsg');
+    const proofResult = document.getElementById('proofResult');
+    const proofFields = document.getElementById('proofFields');
+    const proofRawData = document.getElementById('proofRawData');
+    const iframeFullpage = document.getElementById('iframeFullpage');
+    const reclaimIframe = document.getElementById('reclaimIframe');
+    const mainHeader = document.getElementById('mainHeader');
+
+    function setStatus(type, message) {
+      statusMsg.className = 'status-msg ' + type;
+      statusMsg.textContent = message;
+    }
+
+    function clearStatus() {
+      statusMsg.className = 'status-msg';
+      statusMsg.textContent = '';
+    }
+
+    const defaultBtnHTML = connectBtn.innerHTML;
+
+    function setLoading(loading) {
+      if (loading) {
+        connectBtn.disabled = true;
+        connectBtn.innerHTML = '<div class="spinner"></div> Initializing...';
+      } else {
+        connectBtn.disabled = false;
+        connectBtn.innerHTML = defaultBtnHTML;
+      }
+    }
+
+    function openVerification(url) {
+      reclaimIframe.src = url;
+      iframeFullpage.classList.add('open');
+      mainHeader.style.display = 'none';
+      document.body.style.overflow = 'hidden';
+    }
+
+    function closeVerification() {
+      iframeFullpage.classList.remove('open');
+      reclaimIframe.src = '';
+      mainHeader.style.display = '';
+      document.body.style.overflow = '';
+    }
+
+    function toggleRaw() {
+      proofRawData.classList.toggle('visible');
+      const btn = document.querySelector('.proof-raw-btn');
+      btn.textContent = proofRawData.classList.contains('visible')
+        ? 'Hide raw proof data'
+        : 'Show raw proof data';
+    }
+
+    function formatLabel(key) {
+      return key
+        .replace(/([A-Z])/g, ' $1')
+        .replace(/[_-]/g, ' ')
+        .replace(/\b\w/g, c => c.toUpperCase())
+        .trim();
+    }
+
+    function renderProofFields(data) {
+      proofFields.innerHTML = '';
+
+      if (!data || typeof data !== 'object' || Object.keys(data).length === 0) {
+        const field = document.createElement('div');
+        field.className = 'proof-field';
+        field.innerHTML = '<div class="proof-field-label">Result</div><div class="proof-field-value">Verification completed successfully</div>';
+        proofFields.appendChild(field);
+        return;
+      }
+
+      for (const [key, value] of Object.entries(data)) {
+        const field = document.createElement('div');
+        field.className = 'proof-field';
+
+        const label = document.createElement('div');
+        label.className = 'proof-field-label';
+        label.textContent = formatLabel(key);
+
+        const val = document.createElement('div');
+        val.className = 'proof-field-value';
+        val.textContent = typeof value === 'object' ? JSON.stringify(value, null, 2) : String(value);
+
+        field.appendChild(label);
+        field.appendChild(val);
+        proofFields.appendChild(field);
+      }
+    }
+
+    function handleProofSuccess(proofs) {
+      closeVerification();
+      setLoading(false);
+
+      let parsedData = {};
+      try {
+        if (proofs && proofs.length > 0) {
+          const proof = proofs[0];
+
+          if (proof.extractedParameterValues) {
+            parsedData = typeof proof.extractedParameterValues === 'string'
+              ? JSON.parse(proof.extractedParameterValues)
+              : proof.extractedParameterValues;
+          }
+          else if (proof.claimData?.context) {
+            const context = typeof proof.claimData.context === 'string'
+              ? JSON.parse(proof.claimData.context)
+              : proof.claimData.context;
+            parsedData = context.extractedParameters || context;
+          }
+          else if (proof.claimData?.parameters) {
+            parsedData = typeof proof.claimData.parameters === 'string'
+              ? JSON.parse(proof.claimData.parameters)
+              : proof.claimData.parameters;
+          }
+          else if (proof.publicData) {
+            parsedData = typeof proof.publicData === 'string'
+              ? JSON.parse(proof.publicData)
+              : proof.publicData;
+          }
+        }
+      } catch (e) {
+        console.error('Error parsing proof:', e);
+      }
+
+      setStatus('success', 'EPFO passbook data verified successfully!');
+      renderProofFields(parsedData);
+      proofRawData.textContent = JSON.stringify(proofs, null, 2);
+      proofResult.classList.add('visible');
+    }
+
+    async function startVerification() {
+      try {
+        setLoading(true);
+        clearStatus();
+        proofResult.classList.remove('visible');
+        proofRawData.classList.remove('visible');
+        setStatus('loading', 'Initializing Reclaim SDK...');
+
+        const reclaimRequest = await window.ReclaimProofRequest.init(
+          APP_ID,
+          APP_SECRET,
+          PROVIDER_ID,
+          {
+            useAppClip: false,
+            customSharePageUrl: 'https://portal.reclaimprotocol.org/popcorn'
+          }
+        );
+
+        setStatus('loading', 'Starting verification session...');
+
+        await reclaimRequest.startSession({
+          onSuccess: (proofs) => {
+            console.log('Proofs received:', proofs);
+            handleProofSuccess(proofs);
+          },
+          onError: (error) => {
+            closeVerification();
+            setLoading(false);
+            console.error('Verification error:', error);
+            setStatus('error', 'Verification failed: ' + (error?.message || error));
+          }
+        });
+
+        setStatus('loading', 'Building verification request...');
+        const requestUrl = await reclaimRequest.getRequestUrl();
+        console.log('Request URL:', requestUrl);
+
+        setLoading(false);
+        clearStatus();
+        openVerification(requestUrl);
+
+      } catch (error) {
+        closeVerification();
+        setLoading(false);
+        console.error('Init error:', error);
+        setStatus('error', 'Failed to initialize: ' + (error?.message || JSON.stringify(error)));
+      }
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeVerification();
+    });
+  </script>
+</body>
+</html>
